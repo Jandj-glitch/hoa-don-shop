@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hóa Đơn Shop — Tạo hóa đơn & in PDF miễn phí</title>
+<style>
+*{box-sizing:border-box}body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;margin:0;background:#fff7ed;color:#1f2937}
+header{background:#ea580c;color:#fff;padding:20px}header h1{margin:0;font-size:26px}header p{margin:6px 0 0;opacity:.92}
+main{max-width:1100px;margin:auto;padding:18px;display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.card{background:#fff;border:1px solid #fed7aa;border-radius:16px;padding:18px;box-shadow:0 4px 20px #0001}
+label{font-size:13px;font-weight:650;display:block;margin:12px 0 5px}input,textarea,select{width:100%;padding:10px;border:1px solid #d1d5db;border-radius:10px;font:inherit}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}.item{display:grid;grid-template-columns:2fr .7fr 1fr auto;gap:8px;margin:8px 0}
+button{border:0;border-radius:10px;padding:11px 16px;font-weight:750;cursor:pointer;background:#ea580c;color:#fff}
+button.ghost{background:#ffedd5;color:#9a3412}button.danger{background:#fee2e2;color:#991b1b;padding:10px}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+#invoice{background:#fff;min-height:560px}.inv-head{display:flex;justify-content:space-between;border-bottom:3px solid #ea580c;padding-bottom:14px}
+table{width:100%;border-collapse:collapse;margin:16px 0}th,td{padding:9px;border-bottom:1px solid #e5e7eb;text-align:left}th{background:#fff7ed}
+.num{text-align:right}.total{font-size:20px;font-weight:850;color:#c2410c}.muted{color:#6b7280;font-size:13px}
+@media(max-width:820px){main{grid-template-columns:1fr}.item{grid-template-columns:1fr 1fr}}
+@media print{body{background:#fff}header,.editor{display:none}main{display:block;padding:0}.card{border:0;box-shadow:none}}
+</style></head><body>
+<header><h1>🧾 Hóa Đơn Shop</h1><p>Tạo hóa đơn bán hàng, tính VAT/giảm giá, in hoặc lưu PDF ngay trên trình duyệt. Không gửi dữ liệu đi đâu.</p></header>
+<main>
+<section class="card editor">
+<h2>Thông tin</h2>
+<div class="row"><div><label>Tên shop</label><input id="shop" value="Shop Tỉnh Bơ"></div><div><label>Số hóa đơn</label><input id="code" value="HD-001"></div></div>
+<div class="row"><div><label>Điện thoại / địa chỉ shop</label><input id="shopInfo" placeholder="0900 000 000 · TP.HCM"></div><div><label>Ngày</label><input id="date" type="date"></div></div>
+<div class="row"><div><label>Khách hàng</label><input id="customer" placeholder="Tên khách"></div><div><label>SĐT khách</label><input id="phone" placeholder="09xx xxx xxx"></div></div>
+<h3>Sản phẩm</h3><div id="items"></div>
+<button class="ghost" onclick="addItem()">+ Thêm sản phẩm</button>
+<div class="row"><div><label>Giảm giá (%)</label><input id="discount" type="number" value="0" min="0" max="100"></div>
+<div><label>VAT (%)</label><input id="vat" type="number" value="0" min="0"></div></div>
+<label>Ghi chú</label><textarea id="note" rows="2" placeholder="Cảm ơn quý khách! Hàng đã mua vui lòng kiểm tra khi nhận."></textarea>
+<div class="actions"><button onclick="window.print()">🖨️ In / Lưu PDF</button><button class="ghost" onclick="sample()">Điền mẫu</button><button class="ghost" onclick="saveDraft()">Lưu nháp</button></div>
+<p class="muted">Mẹo: khi in chọn “Save as PDF / Lưu dưới dạng PDF”.</p>
+</section>
+<section class="card" id="invoice"></section>
+</main>
+<script>
+const $=id=>document.getElementById(id), fmt=n=>new Intl.NumberFormat('vi-VN').format(Math.round(n))+'đ';
+$('date').value=new Date().toISOString().slice(0,10);
+function addItem(name='',qty=1,price=0){
+ const d=document.createElement('div');d.className='item';
+ d.innerHTML=`<input placeholder="Tên sản phẩm" value="${name.replace(/"/g,'&quot;')}"><input type="number" min="0" value="${qty}" title="Số lượng"><input type="number" min="0" value="${price}" title="Đơn giá"><button class="danger" title="Xóa">×</button>`;
+ d.querySelector('button').onclick=()=>{d.remove();render()};
+ d.querySelectorAll('input').forEach(i=>i.oninput=render);$('items').appendChild(d);render();
+}
+function render(){
+ let rows='',sub=0;
+ document.querySelectorAll('.item').forEach(r=>{const [n,q,p]=[...r.querySelectorAll('input')].map(i=>i.value);
+  const line=(+q||0)*(+p||0);sub+=line;
+  if(n||line)rows+=`<tr><td>${escapeHtml(n)}</td><td class="num">${q}</td><td class="num">${fmt(+p||0)}</td><td class="num">${fmt(line)}</td></tr>`});
+ const disc=sub*(+$('discount').value||0)/100, vat=(sub-disc)*(+$('vat').value||0)/100, total=sub-disc+vat;
+ $('invoice').innerHTML=`<div class="inv-head"><div><h2 style="margin:0;color:#ea580c">${escapeHtml($('shop').value)}</h2><div class="muted">${escapeHtml($('shopInfo').value)}</div></div>
+ <div style="text-align:right"><b>HÓA ĐƠN BÁN HÀNG</b><br>${escapeHtml($('code').value)}<br><span class="muted">${$('date').value}</span></div></div>
+ <p><b>Khách hàng:</b> ${escapeHtml($('customer').value||'Khách lẻ')}<br><b>SĐT:</b> ${escapeHtml($('phone').value)}</p>
+ <table><tr><th>Sản phẩm</th><th class="num">SL</th><th class="num">Đơn giá</th><th class="num">Thành tiền</th></tr>${rows||'<tr><td colspan="4">Chưa có sản phẩm</td></tr>'}</table>
+ <table><tr><td>Tạm tính</td><td class="num">${fmt(sub)}</td></tr><tr><td>Giảm giá</td><td class="num">-${fmt(disc)}</td></tr>
+ <tr><td>VAT</td><td class="num">${fmt(vat)}</td></tr><tr><td class="total">Tổng thanh toán</td><td class="num total">${fmt(total)}</td></tr></table>
+ <p class="muted">${escapeHtml($('note').value)}</p><p style="text-align:center;margin-top:36px">Cảm ơn quý khách! 🙏</p>`;
+}
+function escapeHtml(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function sample(){$('customer').value='Chị Lan';$('items').innerHTML='';addItem('Áo thun basic',2,149000);addItem('Phí giao hàng',1,30000);$('discount').value=10;render()}
+function saveDraft(){const data={shop:$('shop').value,code:$('code').value,customer:$('customer').value};localStorage.setItem('hoa-don-shop',JSON.stringify(data));alert('Đã lưu nháp trên máy này.')}
+document.querySelectorAll('input,textarea').forEach(i=>i.oninput=render);
+addItem('Sản phẩm mẫu',1,100000);render();
+</script></body></html>
